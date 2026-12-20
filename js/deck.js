@@ -364,6 +364,8 @@ function renderDeckStats() {
   const statsEl = document.getElementById('deckStats');
   const skillEl = document.getElementById('deckSkillStatus');
 
+  renderDeckOugiInfo();
+
   if (!slots.length) {
     statsEl.innerHTML = '<div class="empty-state">カードを選択してください</div>';
     skillEl.innerHTML = '';
@@ -436,6 +438,42 @@ function renderDeckStats() {
         <div class="skill-status-detail">${effects}（対象: ${targetStr}）</div>
       </div>`;
     }).join('');
+}
+
+/* ----------------------------------------------------------------
+   奥義情報（カードスロット1のカードの奥義のみ参照）
+---------------------------------------------------------------- */
+function renderDeckOugiInfo() {
+  const el   = document.getElementById('deckOugiInfo');
+  const slot = deck[0];
+  if (!slot) { el.innerHTML = ''; return; }
+
+  const ougi = slot.card.ougiId ? Storage.ougi.get(slot.card.ougiId) : null;
+  const title = '<div class="skill-status-title">奥義（スロット1）</div>';
+
+  if (!ougi) {
+    el.innerHTML = title + '<div class="skill-status-item"><div class="skill-status-detail">奥義なし</div></div>';
+    return;
+  }
+
+  let details;
+  if (ougi.noEffect) {
+    details = '<div class="skill-status-detail">効果なし</div>';
+  } else {
+    const effStr = ougi.pattern === 'damage'
+      ? `ダメージ ${fmt(ougi.minRate)}→${fmt(ougi.maxRate)}倍`
+      : `脅迫力上昇 ${fmt(ougi.minPct)}→${fmt(ougi.maxPct)}%`;
+    details = `<div class="skill-status-detail">対象: ${esc(_ougiTargetLabel(ougi.targets))}</div>
+      <div class="skill-status-detail">${effStr}</div>`;
+  }
+  const lvLabel = (!ougi.noEffect && ougi.maxLv) ? ` (最大Lv${ougi.maxLv})` : '';
+
+  el.innerHTML = title + `<div class="skill-status-item">
+    <div class="skill-status-header">
+      <span class="skill-status-name">${esc(ougi.name)}${lvLabel}</span>
+    </div>
+    ${details}
+  </div>`;
 }
 
 /* ----------------------------------------------------------------

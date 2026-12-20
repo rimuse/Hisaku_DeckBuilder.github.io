@@ -440,6 +440,9 @@ body {
 .tokutsubo-char-sel { flex: 1; min-width: 0; }
 .tokutsubo-lv-sel { width: 72px; flex-shrink: 0; }
 
+/* ===== Deck Ougi Info ===== */
+#deckOugiInfo:not(:empty) { margin-top: 0.75rem; }
+
 /* ===== Deck Skill Status ===== */
 .deck-skill-status { margin-bottom: 0.75rem; }
 .skill-status-title { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.4rem; text-transform: uppercase; }
