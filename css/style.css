@@ -110,6 +110,8 @@ body {
 .page { display: none; }
 .page.active { display: block; }
 .page-title { font-size: 1.25rem; font-weight: 700; margin-bottom: 1.25rem; color: var(--primary-light); }
+.page-title:has(+ .page-warning) { margin-bottom: 0.4rem; }
+.page-warning { font-size: 0.85rem; color: var(--danger); margin-bottom: 1.25rem; }
 
 /* ===== Layouts ===== */
 .deck-layout {
