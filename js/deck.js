@@ -324,7 +324,7 @@ function applySkillEffectFilter(cards) {
 function onCardThumbClick(cardId) {
   const card = Storage.cards.get(cardId);
   if (!card || _pickingSlot < 0) return;
-  deck[_pickingSlot] = { card, lbLv: 0, skillLv: 1, isTokkoTarget: false, isNewCardTokko: false };
+  deck[_pickingSlot] = { card, lbLv: 0, skillLv: 1, ougiLv: 1, isTokkoTarget: false, isNewCardTokko: false };
   cardPickerModal.close();
   _pickingSlot = -1;
   renderDeckSlots();
@@ -443,6 +443,27 @@ function renderDeckStats() {
 /* ----------------------------------------------------------------
    奥義情報（カードスロット1のカードの奥義のみ参照）
 ---------------------------------------------------------------- */
+
+/** 奥義Lv に応じた効果値（Lv1 = 最低値、最大Lv = 最大値 の線形補間） */
+function calcOugiValue(ougi, ougiLv) {
+  if (!ougi || ougi.noEffect) return null;
+  const isDamage = ougi.pattern === 'damage';
+  const min   = num(isDamage ? ougi.minRate : ougi.minPct);
+  const max   = num(isDamage ? ougi.maxRate : ougi.maxPct);
+  const maxLv = Math.max(1, num(ougi.maxLv) || 1);
+  const lv    = Math.min(maxLv, Math.max(1, num(ougiLv) || 1));
+  const value = maxLv === 1 ? min : min + (max - min) * (lv - 1) / (maxLv - 1);
+  return { pattern: isDamage ? 'damage' : 'power', value: Math.round(value * 100) / 100, lv, maxLv };
+}
+
+function ougiEffectText(ougi, ougiLv) {
+  const v = calcOugiValue(ougi, ougiLv);
+  if (!v) return '効果なし';
+  return v.pattern === 'damage'
+    ? `ダメージ ${fmt(v.value)}倍（${fmt(ougi.minRate)}→${fmt(ougi.maxRate)}倍）`
+    : `脅迫力 +${fmt(v.value)}%（${fmt(ougi.minPct)}→${fmt(ougi.maxPct)}%）`;
+}
+
 function renderDeckOugiInfo() {
   const el   = document.getElementById('deckOugiInfo');
   const slot = deck[0];
@@ -456,24 +477,36 @@ function renderDeckOugiInfo() {
     return;
   }
 
-  let details;
   if (ougi.noEffect) {
-    details = '<div class="skill-status-detail">効果なし</div>';
-  } else {
-    const effStr = ougi.pattern === 'damage'
-      ? `ダメージ ${fmt(ougi.minRate)}→${fmt(ougi.maxRate)}倍`
-      : `脅迫力上昇 ${fmt(ougi.minPct)}→${fmt(ougi.maxPct)}%`;
-    details = `<div class="skill-status-detail">対象: ${esc(_ougiTargetLabel(ougi.targets))}</div>
-      <div class="skill-status-detail">${effStr}</div>`;
+    el.innerHTML = title + `<div class="skill-status-item">
+      <div class="skill-status-header"><span class="skill-status-name">${esc(ougi.name)}</span></div>
+      <div class="skill-status-detail">効果なし</div>
+    </div>`;
+    return;
   }
-  const lvLabel = (!ougi.noEffect && ougi.maxLv) ? ` (最大Lv${ougi.maxLv})` : '';
+
+  const maxLv = Math.max(1, num(ougi.maxLv) || 1);
+  slot.ougiLv = Math.min(maxLv, Math.max(1, num(slot.ougiLv) || 1));
 
   el.innerHTML = title + `<div class="skill-status-item">
     <div class="skill-status-header">
-      <span class="skill-status-name">${esc(ougi.name)}${lvLabel}</span>
+      <span class="skill-status-name">${esc(ougi.name)}</span>
+      <span class="slot-skill-label">奥義Lv</span>
+      <input type="number" id="deckOugiLv" class="slot-skill-input" min="1" max="${maxLv}" value="${slot.ougiLv}">
+      <span class="slot-skill-label">/ ${maxLv}</span>
     </div>
-    ${details}
+    <div class="skill-status-detail">対象: ${esc(_ougiTargetLabel(ougi.targets))}</div>
+    <div class="skill-status-detail" id="deckOugiEffect">${ougiEffectText(ougi, slot.ougiLv)}</div>
   </div>`;
+
+  const input = document.getElementById('deckOugiLv');
+  /* 入力中は効果欄だけ更新（再描画でフォーカスが外れないように） */
+  input.addEventListener('input', () => {
+    if (!deck[0]) return;
+    deck[0].ougiLv = Math.min(maxLv, Math.max(1, num(input.value) || 1));
+    document.getElementById('deckOugiEffect').textContent = ougiEffectText(ougi, deck[0].ougiLv);
+  });
+  input.addEventListener('blur', () => { if (deck[0]) input.value = deck[0].ougiLv; });
 }
 
 /* ----------------------------------------------------------------
@@ -708,7 +741,7 @@ document.getElementById('tokutsuboLv').addEventListener('change', renderDeckStat
 /* ----------------------------------------------------------------
    デッキ保存 / 読み込み（localStorage）
    保存形式: { id, name, savedAt, tokutsuboChar, tokutsuboLv, slots[] }
-   slots の各要素: { cardId, lbLv, skillLv } | null
+   slots の各要素: { cardId, lbLv, skillLv, ougiLv } | null
 ---------------------------------------------------------------- */
 const SAVED_DECKS_KEY = 'hisaku_saved_decks';
 const MAX_SAVED_DECKS = 10;
@@ -729,7 +762,7 @@ function deckToSaveData() {
   return {
     tokutsuboChar: document.getElementById('tokutsuboChar').value,
     tokutsuboLv:   +document.getElementById('tokutsuboLv').value || 1,
-    slots: deck.map(slot => slot ? { cardId: slot.card.id, lbLv: slot.lbLv, skillLv: slot.skillLv || 1 } : null)
+    slots: deck.map(slot => slot ? { cardId: slot.card.id, lbLv: slot.lbLv, skillLv: slot.skillLv || 1, ougiLv: slot.ougiLv || 1 } : null)
   };
 }
 
@@ -739,7 +772,7 @@ function applyDeckSaveData(data) {
   deck = (data.slots || []).map(s => {
     if (!s) return null;
     const card = Storage.cards.get(s.cardId);
-    return card ? { card, lbLv: s.lbLv || 0, skillLv: s.skillLv || 1, isTokkoTarget: false, isNewCardTokko: false } : null;
+    return card ? { card, lbLv: s.lbLv || 0, skillLv: s.skillLv || 1, ougiLv: s.ougiLv || 1, isTokkoTarget: false, isNewCardTokko: false } : null;
   });
 }
 
