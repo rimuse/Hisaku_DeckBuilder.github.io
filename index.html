@@ -21,6 +21,7 @@
       <h1 class="site-title">Hisaku DeckBuilder</h1>
       <nav class="nav" id="navDesktop">
         <button class="nav-btn active" data-page="deck">デッキシミュレーション</button>
+        <button class="nav-btn" data-page="battle">バトルシミュレーション</button>
         <button class="nav-btn" data-page="reginfo">登録情報確認</button>
         <button class="nav-btn" data-page="cards" data-admin="true">カード情報登録</button>
         <button class="nav-btn" data-page="skills" data-admin="true">特技 / 奥義登録</button>
@@ -32,6 +33,7 @@
     </div>
     <nav class="nav-mobile" id="navMobile">
       <button class="nav-btn" data-page="deck">デッキシミュレーション</button>
+      <button class="nav-btn" data-page="battle">バトルシミュレーション</button>
       <button class="nav-btn" data-page="reginfo">登録情報確認</button>
       <button class="nav-btn" data-page="cards" data-admin="true">カード情報登録</button>
       <button class="nav-btn" data-page="skills" data-admin="true">特技 / 奥義登録</button>
@@ -579,6 +581,40 @@
 
     </section>
 
+    <!-- ページ: バトルシミュレーション -->
+    <section id="page-battle" class="page">
+      <h2 class="page-title">バトルシミュレーション</h2>
+
+      <div class="battle-block">
+        <h3 class="battle-block-title">奥義発動回数チェッカー</h3>
+        <p class="battle-note">デッキはデッキシミュレーションで編成中のものを使います。</p>
+
+        <div id="battleDeckSummary" class="battle-deck-summary"></div>
+
+        <form id="ougiCountForm" class="battle-form">
+          <div class="battle-field">
+            <label class="form-label" for="ougiCountDamage">被ダメージ</label>
+            <input type="number" id="ougiCountDamage" class="form-input" min="1" step="1" required>
+          </div>
+          <div class="battle-field">
+            <label class="form-label" for="ougiCountLv">Lv（被ダメージのLv）</label>
+            <input type="number" id="ougiCountLv" class="form-input" min="1" step="1" value="1" required>
+          </div>
+          <div class="battle-field battle-field-range">
+            <span class="form-label">チェック範囲（Lv）</span>
+            <div class="battle-range">
+              <input type="number" id="ougiCountFrom" class="form-input" min="1" step="1" value="1" required aria-label="チェック範囲の開始Lv">
+              <span>～</span>
+              <input type="number" id="ougiCountTo" class="form-input" min="1" step="1" value="100" required aria-label="チェック範囲の終了Lv">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">チェック</button>
+        </form>
+
+        <div id="ougiCountResult"></div>
+      </div>
+    </section>
+
     <!-- ページ: 登録情報確認 -->
     <section id="page-reginfo" class="page">
       <h2 class="page-title">登録情報確認</h2>
@@ -892,6 +928,7 @@
   <script src="js/skills.js"></script>
   <script src="js/csv-import.js"></script>
   <script src="js/reginfo.js"></script>
+  <script src="js/battle.js"></script>
   <script src="js/nav.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/app.js"></script>

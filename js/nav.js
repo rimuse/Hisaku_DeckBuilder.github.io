@@ -1,6 +1,6 @@
 /**
  * nav.js — ページ切り替えナビゲーション
- * 依存: deck.js / cards.js / skills.js（各 init 関数）
+ * 依存: deck.js / battle.js / cards.js / skills.js（各 init 関数）
  *       auth.js（isAuthenticated / openLoginModal）
  */
 
@@ -25,6 +25,7 @@ function showPage(id) {
   _navBtns.forEach(b => b.classList.toggle('active', b.dataset.page === id));
 
   if (id === 'deck')    initDeckPage();
+  if (id === 'battle')  initBattlePage();
   if (id === 'reginfo') initRegInfoPage();
   if (id === 'cards')   initCardPage();
   if (id === 'skills')  initSkillsPage();
@@ -38,6 +39,7 @@ function renderCurrentPage() {
   /* カードデータ更新時に所持情報の孤立IDを掃除（描画ごとではなくデータ変更時に1回だけ） */
   if (typeof Ownership !== 'undefined') Ownership.cleanup();
   if (_currentPage === 'deck')    initDeckPage();
+  if (_currentPage === 'battle')  initBattlePage();
   if (_currentPage === 'reginfo') initRegInfoPage();
   if (_currentPage === 'cards')   initCardPage();
   if (_currentPage === 'skills')  initSkillsPage();

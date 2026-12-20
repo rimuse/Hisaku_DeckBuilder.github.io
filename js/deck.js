@@ -357,21 +357,9 @@ function detailRow(key, val) {
 }
 
 /* ----------------------------------------------------------------
-   デッキ統計 & スキル発動状況
+   デッキ最終値の計算（バトルシミュレーションからも使用）
 ---------------------------------------------------------------- */
-function renderDeckStats() {
-  const slots   = deck.filter(Boolean);
-  const statsEl = document.getElementById('deckStats');
-  const skillEl = document.getElementById('deckSkillStatus');
-
-  renderDeckOugiInfo();
-
-  if (!slots.length) {
-    statsEl.innerHTML = '<div class="empty-state">カードを選択してください</div>';
-    skillEl.innerHTML = '';
-    return;
-  }
-
+function calcDeckTotals(slots = deck.filter(Boolean)) {
   const activations = calcSkillActivations(slots);
 
   const skillThreat = activations.filter(a => a.active).reduce((s, a) => s + a.threatBuff, 0);
@@ -387,6 +375,35 @@ function renderDeckStats() {
 
   const totalThreat = baseThreat + lbThreat + skillThreat + tokuboThreat + fukyoThreat + corrTokkoThreat + corrNewTokkoThreat;
   const totalHp     = baseHp     + lbHp     + skillHp     + tokuboHp     + fukyoHp + corrTokkoHp + newCardTokkoHp;
+
+  return {
+    activations, baseThreat, baseHp, lbThreat, lbHp, skillThreat, skillHp,
+    tokuboThreat, tokuboHp, fukyoThreat, fukyoHp, corrTokkoThreat, corrTokkoHp,
+    corrNewTokkoThreat, newCardTokkoHp, totalThreat, totalHp
+  };
+}
+
+/* ----------------------------------------------------------------
+   デッキ統計 & スキル発動状況
+---------------------------------------------------------------- */
+function renderDeckStats() {
+  const slots   = deck.filter(Boolean);
+  const statsEl = document.getElementById('deckStats');
+  const skillEl = document.getElementById('deckSkillStatus');
+
+  renderDeckOugiInfo();
+
+  if (!slots.length) {
+    statsEl.innerHTML = '<div class="empty-state">カードを選択してください</div>';
+    skillEl.innerHTML = '';
+    return;
+  }
+
+  const {
+    activations, baseThreat, baseHp, lbThreat, lbHp, skillThreat, skillHp,
+    tokuboThreat, tokuboHp, fukyoThreat, fukyoHp, corrTokkoThreat, corrTokkoHp,
+    corrNewTokkoThreat, newCardTokkoHp, totalThreat, totalHp
+  } = calcDeckTotals(slots);
 
   const attrStr = Object.entries(
     slots.reduce((acc, s) => { acc[s.card.attribute] = (acc[s.card.attribute] || 0) + 1; return acc; }, {})
