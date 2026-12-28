@@ -2,6 +2,7 @@
  * battle.js — バトルシミュレーションページ
  *   1. 奥義発動回数チェッカー
  * 依存: utils.js / deck.js（deck, calcDeckTotals）
+ *       alt-search.js（openAltSearch … 代替候補検索）
  */
 
 /* ----------------------------------------------------------------
@@ -193,13 +194,18 @@ function _lvLabel(row) {
   return row.lvFrom === row.lvTo ? `Lv${row.lvFrom}` : `Lv${row.lvFrom} ～ ${row.lvTo}`;
 }
 
-function _hpRangeCell(row) {
+function _hpRangeCell(row, rowIndex) {
   if (row.count >= OUGI_MAX_COUNT) return '<span class="muted">—（上限回数）</span>';
   if (!row.ranges.length) return '<span class="muted">—</span>';
-  return row.ranges.map(r =>
-    `<span class="hp-range">${fmt(r.from)} ～ ${fmt(r.to)}（${r.count}回${r.count < OUGI_MAX_COUNT ? '以上' : ''}）</span>`
+  return row.ranges.map((r, rangeIndex) =>
+    `<span class="hp-range">${fmt(r.from)} ～ ${fmt(r.to)}（${r.count}回${r.count < OUGI_MAX_COUNT ? '以上' : ''}）
+      <button type="button" class="btn btn-secondary btn-sm alt-search-btn" data-row="${rowIndex}" data-range="${rangeIndex}">代替候補検索</button>
+    </span>`
   ).join('');
 }
+
+/** 直近のチェック結果（代替候補検索で使う） */
+let _lastOugiCheck = null;
 
 function runOugiCountCheck() {
   const resultEl = document.getElementById('ougiCountResult');
@@ -221,6 +227,7 @@ function runOugiCountCheck() {
   if (info.totalHp < 1) return error('デッキの最終総耐久力が0です');
 
   const rows = checkOugiCounts({ totalHp: info.totalHp, gaugeInit: info.gaugeInit, baseDamage, baseLv, lvFrom, lvTo });
+  _lastOugiCheck = { rows, baseDamage, baseLv, totalHp: info.totalHp, gaugeInit: info.gaugeInit };
 
   resultEl.innerHTML = `
     <div class="battle-result-meta">
@@ -230,11 +237,11 @@ function runOugiCountCheck() {
     <div class="csv-table-wrap">
       <table class="csv-table ougi-count-table">
         <thead><tr><th>Lv</th><th>奥義発動回数</th><th>奥義回数を増やせる総耐久</th></tr></thead>
-        <tbody>${rows.map(r => `
+        <tbody>${rows.map((r, i) => `
           <tr>
             <td>${_lvLabel(r)}</td>
             <td class="num">${r.count}回</td>
-            <td>${_hpRangeCell(r)}</td>
+            <td>${_hpRangeCell(r, i)}</td>
           </tr>`).join('')}
         </tbody>
       </table>
@@ -244,4 +251,31 @@ function runOugiCountCheck() {
 document.getElementById('ougiCountForm').addEventListener('submit', e => {
   e.preventDefault();
   runOugiCountCheck();
+});
+
+/* 代替候補検索ボタン */
+document.getElementById('ougiCountResult').addEventListener('click', e => {
+  const btn = e.target.closest('.alt-search-btn');
+  if (!btn || !_lastOugiCheck) return;
+
+  /* チェック後にデッキや設定が変わっていたら、結果が古いのでやり直してもらう */
+  const info = _battleDeckInfo();
+  if (!info || info.totalHp !== _lastOugiCheck.totalHp || info.gaugeInit !== _lastOugiCheck.gaugeInit) {
+    alert('チェック後にデッキが変更されています。もう一度「チェック」を押してください。');
+    return;
+  }
+
+  const row   = _lastOugiCheck.rows[+btn.dataset.row];
+  const range = row && row.ranges[+btn.dataset.range];
+  if (!range) return;
+  openAltSearch({
+    hpFrom:     range.from,
+    hpTo:       range.to,
+    count:      range.count,
+    lvFrom:     row.lvFrom,
+    lvTo:       row.lvTo,
+    baseDamage: _lastOugiCheck.baseDamage,
+    baseLv:     _lastOugiCheck.baseLv,
+    gaugeInit:  _lastOugiCheck.gaugeInit,
+  });
 });

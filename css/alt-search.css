@@ -1,0 +1,21 @@
+/* ===== 代替候補検索（js/alt-search.js） ===== */
+.alt-search-btn { margin-left: 0.5rem; padding: 0.15rem 0.5rem; font-size: 0.72rem; }
+.ougi-count-table .hp-range + .hp-range { margin-top: 0.3rem; }
+
+.modal-alt-search { max-width: 960px; width: 100%; }
+.alt-search-target { font-size: 0.88rem; margin-bottom: 0.5rem; }
+.alt-search-note { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.4rem; }
+.alt-search-table-wrap { max-height: 60vh; overflow: auto; }
+.alt-search-table td.num { text-align: right; }
+.alt-card-name { font-weight: 600; }
+.alt-card-sub { font-size: 0.72rem; color: var(--text-muted); }
+
+.owned-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.owned-badge.on  { background: rgba(74,222,128,0.2);  color: #4ade80; }
+.owned-badge.off { background: rgba(148,163,184,0.15); color: var(--text-muted); }

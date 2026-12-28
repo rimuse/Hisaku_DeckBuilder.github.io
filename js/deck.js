@@ -357,10 +357,31 @@ function detailRow(key, val) {
 }
 
 /* ----------------------------------------------------------------
-   デッキ最終値の計算（バトルシミュレーションからも使用）
+   デッキ最終値の計算（バトルシミュレーション / 代替候補検索からも使用）
 ---------------------------------------------------------------- */
-function calcDeckTotals(slots = deck.filter(Boolean)) {
-  const activations = calcSkillActivations(slots);
+
+/**
+ * 計算に使う画面の設定値と特技表をまとめて取得する。
+ * 何度も計算するとき（代替候補検索など）は1回だけ作って使い回す。
+ */
+function getDeckCalcContext() {
+  const fukyoPowerEl = document.getElementById('fukyoPowerLv');
+  const fukuyoHpEl   = document.getElementById('fukuyoHpLv');
+  const powerLv = Math.min(num(fukyoPowerEl.max) || 50, Math.max(1, num(fukyoPowerEl.value) || 1));
+  const hpLv    = Math.min(num(fukuyoHpEl.max)   || 50, Math.max(1, num(fukuyoHpEl.value)   || 1));
+  return {
+    skillById:       Object.fromEntries(Storage.skills.getAll().map(s => [s.id, s])),
+    tokutsuboChar:   document.getElementById('tokutsuboChar').value,
+    tokutsuboLv:     +document.getElementById('tokutsuboLv').value || 1,
+    fukyoPowerPct:   fukyoLvToPct(powerLv),
+    fukyoHpPct:      fukyoLvToPct(hpLv),
+    tokkoPct:        num(document.getElementById('tokkoEffectPct').value)        || 0,
+    newCardTokkoPct: num(document.getElementById('newCardTokkoEffectPct').value) || 0,
+  };
+}
+
+function calcDeckTotals(slots = deck.filter(Boolean), ctx = getDeckCalcContext()) {
+  const activations = calcSkillActivations(slots, ctx);
 
   const skillThreat = activations.filter(a => a.active).reduce((s, a) => s + a.threatBuff, 0);
   const skillHp     = activations.filter(a => a.active).reduce((s, a) => s + a.hpBuff,     0);
@@ -370,8 +391,8 @@ function calcDeckTotals(slots = deck.filter(Boolean)) {
   const lbThreat   = slots.reduce((s, slot) => s + lbBonus(slot.card, slot.lbLv), 0);
   const lbHp       = slots.reduce((s, slot) => s + lbBonus(slot.card, slot.lbLv), 0);
 
-  const { threat: tokuboThreat, hp: tokuboHp } = calcTokutsuboBonus(slots);
-  const { fukyoThreat, fukyoHp, tokkoThreat: corrTokkoThreat, tokkoHp: corrTokkoHp, newCardTokkoThreat: corrNewTokkoThreat, newCardTokkoHp } = calcCorrectionBonus(slots);
+  const { threat: tokuboThreat, hp: tokuboHp } = calcTokutsuboBonus(slots, ctx);
+  const { fukyoThreat, fukyoHp, tokkoThreat: corrTokkoThreat, tokkoHp: corrTokkoHp, newCardTokkoThreat: corrNewTokkoThreat, newCardTokkoHp } = calcCorrectionBonus(slots, ctx);
 
   const totalThreat = baseThreat + lbThreat + skillThreat + tokuboThreat + fukyoThreat + corrTokkoThreat + corrNewTokkoThreat;
   const totalHp     = baseHp     + lbHp     + skillHp     + tokuboHp     + fukyoHp + corrTokkoHp + newCardTokkoHp;
@@ -531,9 +552,8 @@ function renderDeckOugiInfo() {
    ※ バフ計算のベースは 限界突破補正後の実効値
    ※ owner_character / owner_attribute は所有カードの値で動的解決
 ---------------------------------------------------------------- */
-function calcSkillActivations(slots) {
-  const allSkills = Storage.skills.getAll();
-  const skillById = Object.fromEntries(allSkills.map(s => [s.id, s]));
+function calcSkillActivations(slots, ctx = getDeckCalcContext()) {
+  const skillById = ctx.skillById;
 
   /* スロットごとに1エントリ生成（同じ特技でも複数枚分を個別に扱う） */
   return slots
@@ -637,16 +657,8 @@ function fukyoLvToPct(lv) {
    布教Lv: 全カードの脅迫力・耐久力それぞれに増加率%を適用
    特効%: 全カードの耐久力に指定%を適用
 ---------------------------------------------------------------- */
-function calcCorrectionBonus(slots) {
-  const fukyoPowerEl = document.getElementById('fukyoPowerLv');
-  const fukuyoHpEl   = document.getElementById('fukuyoHpLv');
-  const powerLv = Math.min(num(fukyoPowerEl.max) || 50, Math.max(1, num(fukyoPowerEl.value) || 1));
-  const hpLv    = Math.min(num(fukuyoHpEl.max)   || 50, Math.max(1, num(fukuyoHpEl.value)   || 1));
-  const tokkoPct        = num(document.getElementById('tokkoEffectPct').value)        || 0;
-  const newCardTokkoPct = num(document.getElementById('newCardTokkoEffectPct').value) || 0;
-
-  const fukyoPowerPct = fukyoLvToPct(powerLv);
-  const fukyoHpPct    = fukyoLvToPct(hpLv);
+function calcCorrectionBonus(slots, ctx = getDeckCalcContext()) {
+  const { fukyoPowerPct, fukyoHpPct, tokkoPct, newCardTokkoPct } = ctx;
 
   const fukyoThreat    = Math.round(slots.reduce((s, slot) => s + slotPower(slot) * fukyoPowerPct / 100, 0));
   const fukyoHp        = Math.round(slots.reduce((s, slot) => s + slotHp(slot)    * fukyoHpPct    / 100, 0));
@@ -666,9 +678,9 @@ function calcCorrectionBonus(slots) {
    特壺計算（純粋関数）
    対象キャラクターの限突補正後ステータスに特壺Lv%を加算
 ---------------------------------------------------------------- */
-function calcTokutsuboBonus(slots) {
-  const charName = document.getElementById('tokutsuboChar').value;
-  const lv       = +document.getElementById('tokutsuboLv').value || 1;
+function calcTokutsuboBonus(slots, ctx = getDeckCalcContext()) {
+  const charName = ctx.tokutsuboChar;
+  const lv       = ctx.tokutsuboLv;
   if (!charName) return { threat: 0, hp: 0 };
   const targets = slots.filter(s => s.card.charName === charName);
   return {
