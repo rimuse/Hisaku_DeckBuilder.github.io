@@ -49,3 +49,22 @@
 .battle-deck-summary .sub { color: var(--text-muted); font-size: 0.78rem; margin-left: 0.3rem; }
 .alt-search-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; margin-bottom: 0.4rem; }
 .alt-search-sort .alt-search-note { margin-bottom: 0; }
+
+/* 対象（カード / キャラクター / 作品 / 原作） */
+.tokko-target-type { display: inline-block; font-size: 0.68rem; color: var(--text-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; margin-bottom: 2px; }
+.tokko-target-edit { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+.tokko-table input.tokko-value { width: 180px; }
+.tokko-pct-cell { white-space: nowrap; }
+.tokko-match-btn {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--primary-light);
+  font-size: 0.78rem;
+  padding: 0.1rem 0.5rem;
+  cursor: pointer;
+}
+.tokko-match-btn[aria-expanded="true"] { border-color: var(--primary); }
+.tokko-match-row td { background: var(--bg3); }
+.tokko-match-list { list-style: none; columns: 2; column-gap: 1.5rem; font-size: 0.78rem; white-space: normal; }
+.tokko-match-list li { break-inside: avoid; padding: 1px 0; }

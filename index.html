@@ -608,8 +608,12 @@
         <div id="eventTokkoCards"></div>
         <div class="tokko-actions">
           <button type="button" class="btn btn-primary btn-sm" id="eventTokkoAddCard">＋ カードを追加</button>
+          <button type="button" class="btn btn-primary btn-sm" id="eventTokkoAddGroup">＋ キャラ・作品・原作で追加</button>
         </div>
-        <div class="tokko-hint">設定はこのブラウザに保存されます。特効%は100を超える値も入力できます（170% = 基礎値の1.7倍を加算）。</div>
+        <datalist id="tokkoValues-character"></datalist>
+        <datalist id="tokkoValues-work"></datalist>
+        <datalist id="tokkoValues-gensaku"></datalist>
+        <div class="tokko-hint">設定はこのブラウザに保存されます。特効%は100を超える値も入力できます（170% = 基礎値の1.7倍を加算）。<br>1枚のカードが複数の設定に当てはまる場合は、特効%が大きい設定を使います。</div>
       </div>
 
       <div class="battle-block">
