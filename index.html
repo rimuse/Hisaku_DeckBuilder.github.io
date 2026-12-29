@@ -6,6 +6,7 @@
   <title>Hisaku DeckBuilder</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/alt-search.css">
+  <link rel="stylesheet" href="css/event-tokko.css">
 </head>
 <body>
 
@@ -587,6 +588,30 @@
       <h2 class="page-title">バトルシミュレーション</h2>
       <p class="page-warning">当機能は調整中のため、結果に誤りがある可能性があります</p>
 
+      <!-- 特効の計算方法 -->
+      <div class="tokko-mode">
+        <span class="tokko-mode-label">特効の計算</span>
+        <label class="radio-label"><input type="radio" name="tokkoMode" value="event"> イベント特効設定を使う</label>
+        <label class="radio-label"><input type="radio" name="tokkoMode" value="deck"> デッキシミュレーションの設定を使う</label>
+      </div>
+
+      <!-- イベント特効設定（js/event-tokko.js） -->
+      <div class="battle-block" id="eventTokkoBlock">
+        <h3 class="battle-block-title">イベント特効設定</h3>
+        <div class="tokko-toolbar">
+          <select id="eventTokkoSelect" class="form-select tokko-event-select" aria-label="イベント"></select>
+          <button type="button" class="btn btn-secondary btn-sm" id="eventTokkoNew">新規</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="eventTokkoCopy">複製</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="eventTokkoRename">名前変更</button>
+          <button type="button" class="btn btn-danger btn-sm" id="eventTokkoDelete">削除</button>
+        </div>
+        <div id="eventTokkoCards"></div>
+        <div class="tokko-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="eventTokkoAddCard">＋ カードを追加</button>
+        </div>
+        <div class="tokko-hint">設定はこのブラウザに保存されます。特効%は100を超える値も入力できます（170% = 基礎値の1.7倍を加算）。</div>
+      </div>
+
       <div class="battle-block">
         <h3 class="battle-block-title">奥義発動回数チェッカー</h3>
         <p class="battle-note">デッキはデッキシミュレーションで編成中のものを使います。</p>
@@ -839,7 +864,7 @@
   <div class="modal-overlay" id="cardPickerOverlay">
     <div class="modal modal-card-picker" role="dialog" aria-modal="true">
       <button class="modal-close" id="cardPickerClose" aria-label="閉じる">&times;</button>
-      <h3 class="panel-title" style="margin-bottom:0.75rem">カードを選択 — スロット <span id="cardPickerSlotNum">1</span></h3>
+      <h3 class="panel-title" style="margin-bottom:0.75rem" id="cardPickerTitle">カードを選択 — スロット 1</h3>
       <div class="filter-bar">
         <input type="text" id="filterCardName" class="filter-input filter-input-third" placeholder="カード名で検索">
         <label class="filter-checkbox"><input type="checkbox" id="filterCardNameExact"> 完全一致</label>
@@ -931,6 +956,7 @@
   <script src="js/csv-import.js"></script>
   <script src="js/reginfo.js"></script>
   <script src="js/battle.js"></script>
+  <script src="js/event-tokko.js"></script>
   <script src="js/alt-search.js"></script>
   <script src="js/nav.js"></script>
   <script src="js/auth.js"></script>

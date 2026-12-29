@@ -12,6 +12,8 @@
 ---------------------------------------------------------------- */
 let deck = Array(5).fill(null);
 let _pickingSlot = -1;
+/** カード選択時に呼ぶ処理（デッキのスロット以外から開いたとき。null ならデッキのスロットに入れる） */
+let _pickCallback = null;
 const cardPickerModal = setupModal('cardPickerOverlay', 'cardPickerClose');
 
 /* ----------------------------------------------------------------
@@ -168,8 +170,24 @@ function renderDeckSlots() {
    カード選択ピッカーを開く
 ---------------------------------------------------------------- */
 function openCardPicker(slotIndex) {
-  _pickingSlot = slotIndex;
-  document.getElementById('cardPickerSlotNum').textContent = slotIndex + 1;
+  _pickingSlot  = slotIndex;
+  _pickCallback = null;
+  document.getElementById('cardPickerTitle').textContent = `カードを選択 — スロット ${slotIndex + 1}`;
+  _openCardPickerModal();
+}
+
+/**
+ * デッキのスロット以外の用途でカード選択画面を開く（イベント特効設定など）。
+ * onPick(card) は選択されたカードを受け取る。
+ */
+function openCardPickerFor(title, onPick) {
+  _pickingSlot  = -1;
+  _pickCallback = onPick;
+  document.getElementById('cardPickerTitle').textContent = title;
+  _openCardPickerModal();
+}
+
+function _openCardPickerModal() {
   document.getElementById('filterOwned').checked = false;  // デフォルトは全カード表示
   refreshWorkFilter();
   refreshGensakuFilter();
@@ -323,7 +341,15 @@ function applySkillEffectFilter(cards) {
 
 function onCardThumbClick(cardId) {
   const card = Storage.cards.get(cardId);
-  if (!card || _pickingSlot < 0) return;
+  if (!card) return;
+  if (_pickCallback) {
+    const cb = _pickCallback;
+    _pickCallback = null;
+    cardPickerModal.close();
+    cb(card);
+    return;
+  }
+  if (_pickingSlot < 0) return;
   deck[_pickingSlot] = { card, lbLv: 0, skillLv: 1, ougiLv: 1, isTokkoTarget: false, isNewCardTokko: false };
   cardPickerModal.close();
   _pickingSlot = -1;
@@ -660,6 +686,14 @@ function fukyoLvToPct(lv) {
 function calcCorrectionBonus(slots, ctx = getDeckCalcContext()) {
   const { fukyoPowerPct, fukyoHpPct, tokkoPct, newCardTokkoPct } = ctx;
 
+  /* イベント特効設定を使う場合（バトルシミュレーション）: 特効カードの設定から各カードの%を決める */
+  if (ctx.eventTokko) {
+    const fukyoThreat = Math.round(slots.reduce((s, slot) => s + slotPower(slot) * fukyoPowerPct / 100, 0));
+    const fukyoHp     = Math.round(slots.reduce((s, slot) => s + slotHp(slot)    * fukyoHpPct    / 100, 0));
+    const { tokkoThreat, tokkoHp, newCardTokkoThreat, newCardTokkoHp } = calcEventTokkoBonus(slots, ctx.eventTokko);
+    return { fukyoThreat, fukyoHp, tokkoThreat, tokkoHp, newCardTokkoThreat, newCardTokkoHp, fukyoPowerPct, fukyoHpPct, tokkoPct: 0, newCardTokkoPct: 0 };
+  }
+
   const fukyoThreat    = Math.round(slots.reduce((s, slot) => s + slotPower(slot) * fukyoPowerPct / 100, 0));
   const fukyoHp        = Math.round(slots.reduce((s, slot) => s + slotHp(slot)    * fukyoHpPct    / 100, 0));
   const tokkoThreat    = Math.round(slots.filter(slot => slot.isTokkoTarget)
@@ -678,6 +712,38 @@ function calcCorrectionBonus(slots, ctx = getDeckCalcContext()) {
    特壺計算（純粋関数）
    対象キャラクターの限突補正後ステータスに特壺Lv%を加算
 ---------------------------------------------------------------- */
+/**
+ * イベント特効設定による特効 / 新特効の上乗せ。
+ * eventTokko: Map<cardId, { type: 'tokko' | 'new', pct, scope: 'all' | 'self' }>
+ * 各カードが受ける%は、デッキ内の特効カードのうち
+ *   効果範囲が「デッキ全体」のもの + 自分自身が「自身のみ」の特効カードならその%
+ * を種類ごとに合計したもの。上乗せ = 値 × 合計% / 100。
+ */
+function calcEventTokkoBonus(slots, eventTokko) {
+  const holders = slots
+    .map(slot => ({ slot, t: eventTokko.get(slot.card.id) }))
+    .filter(h => h.t);
+  const pctFor = (slot, type) => holders.reduce((sum, h) =>
+    sum + (h.t.type === type && (h.t.scope === 'all' || h.slot === slot) ? num(h.t.pct) : 0), 0);
+
+  let tokkoThreat = 0, tokkoHp = 0, newCardTokkoThreat = 0, newCardTokkoHp = 0;
+  if (holders.length) {
+    slots.forEach(slot => {
+      const tPct = pctFor(slot, 'tokko'), nPct = pctFor(slot, 'new');
+      tokkoThreat        += slotPower(slot) * tPct / 100;
+      tokkoHp            += slotHp(slot)    * tPct / 100;
+      newCardTokkoThreat += slotPower(slot) * nPct / 100;
+      newCardTokkoHp     += slotHp(slot)    * nPct / 100;
+    });
+  }
+  return {
+    tokkoThreat:        Math.round(tokkoThreat),
+    tokkoHp:            Math.round(tokkoHp),
+    newCardTokkoThreat: Math.round(newCardTokkoThreat),
+    newCardTokkoHp:     Math.round(newCardTokkoHp),
+  };
+}
+
 function calcTokutsuboBonus(slots, ctx = getDeckCalcContext()) {
   const charName = ctx.tokutsuboChar;
   const lv       = ctx.tokutsuboLv;

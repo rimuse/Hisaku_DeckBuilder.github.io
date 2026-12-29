@@ -3,6 +3,7 @@
  *   1. 奥義発動回数チェッカー
  * 依存: utils.js / deck.js（deck, calcDeckTotals）
  *       alt-search.js（openAltSearch … 代替候補検索）
+ *       event-tokko.js（getBattleCalcContext, initEventTokko … イベント特効設定）
  */
 
 /* ----------------------------------------------------------------
@@ -170,14 +171,20 @@ function checkOugiCounts({ totalHp, gaugeInit, baseDamage, baseLv, lvFrom, lvTo 
 function _battleDeckInfo() {
   const slots = deck.filter(Boolean);
   if (!slots.length) return null;
+  const ctx    = getBattleCalcContext();
+  const totals = calcDeckTotals(slots, ctx);
   return {
     slots,
-    totalHp:   Math.floor(calcDeckTotals(slots).totalHp),
+    ctx,
+    totalHp:   Math.floor(totals.totalHp),
+    tokkoHp:   totals.corrTokkoHp,
+    newTokkoHp: totals.newCardTokkoHp,
     gaugeInit: calcKichikuGaugeInit(slots),
   };
 }
 
 function initBattlePage() {
+  initEventTokko();
   const el   = document.getElementById('battleDeckSummary');
   const info = _battleDeckInfo();
   if (!info) {
@@ -186,8 +193,16 @@ function initBattlePage() {
   }
   el.innerHTML = `
     <span><span class="label">カード枚数</span><span class="value">${info.slots.length}枚</span></span>
-    <span><span class="label">最終総耐久力</span><span class="value">${fmt(info.totalHp)}</span></span>
+    <span><span class="label">最終総耐久力</span><span class="value">${fmt(info.totalHp)}</span>${_tokkoBreakdown(info)}</span>
     <span><span class="label">鬼畜ゲージ初期値</span><span class="value">${info.gaugeInit}</span></span>`;
+}
+
+function _tokkoBreakdown(info) {
+  const parts = [];
+  if (info.tokkoHp > 0)    parts.push(`特効 +${fmt(info.tokkoHp)}`);
+  if (info.newTokkoHp > 0) parts.push(`新特効 +${fmt(info.newTokkoHp)}`);
+  const mode = info.ctx.eventTokko ? `イベント特効設定${info.ctx.eventTokkoName ? `「${esc(info.ctx.eventTokkoName)}」` : ''}` : 'デッキシミュレーションの特効設定';
+  return `<span class="sub">（${parts.length ? 'うち ' + parts.join(' / ') + '、' : '特効なし、'}${mode}）</span>`;
 }
 
 function _lvLabel(row) {
@@ -268,7 +283,7 @@ document.getElementById('ougiCountResult').addEventListener('click', e => {
   const row   = _lastOugiCheck.rows[+btn.dataset.row];
   const range = row && row.ranges[+btn.dataset.range];
   if (!range) return;
-  openAltSearch({
+  openAltSearch(info.ctx, {
     hpFrom:     range.from,
     hpTo:       range.to,
     count:      range.count,

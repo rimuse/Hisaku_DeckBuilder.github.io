@@ -7,8 +7,10 @@
  * 依存: utils.js / storage.js / ownership.js / modal.js
  *       deck.js   （getDeckCalcContext, calcDeckTotals）
  *       battle.js （calcKichikuGaugeInit, simulateOugiCount, calcDamageAtLv）
+ *       event-tokko.js（eventTokkoBadge … 特効カードの表示）
  *
- * 呼び出し口: openAltSearch(target)
+ * 呼び出し口: openAltSearch(ctx, target)
+ *   ctx: デッキの計算 context（バトルシミュレーションの特効の計算方法を含む）
  */
 
 /* ----------------------------------------------------------------
@@ -162,15 +164,22 @@ const AltSearch = (() => {
     return { candidates: [], stage: null, includesSlot1: false, evaluated };
   }
 
-  /** 並び順: 所持しているもの → 総耐久が高い（減らす量が少ない）もの → スロット順 */
-  function sortCandidates(list) {
+  /**
+   * 並び順
+   *   owned（所持優先）: 所持 → 総耐久が高い（減らす量が少ない）→ スロット順
+   *   tokko（特効カード優先）: 入れるカードの特効%が高い → 所持 → 総耐久 → スロット順
+   */
+  function sortCandidates(list, order = 'owned', eventTokko = null) {
     const owned = c => (Ownership.isOwned(c.inCard.id) ? 0 : 1);
-    return list.sort((a, b) =>
-      owned(a) - owned(b) || b.totalHp - a.totalHp || a.slotIndex - b.slotIndex ||
-      a.inCard.cardName.localeCompare(b.inCard.cardName, 'ja'));
+    const tokko = c => { const t = eventTokko && eventTokko.get(c.inCard.id); return t ? num(t.pct) : -1; };
+    const rest  = (a, b) => b.totalHp - a.totalHp || a.slotIndex - b.slotIndex ||
+      a.inCard.cardName.localeCompare(b.inCard.cardName, 'ja');
+    return list.sort(order === 'tokko'
+      ? (a, b) => tokko(b) - tokko(a) || owned(a) - owned(b) || rest(a, b)
+      : (a, b) => owned(a) - owned(b) || rest(a, b));
   }
 
-  return { search, evaluate, meetsTarget };
+  return { search, evaluate, meetsTarget, sortCandidates };
 })();
 
 /* ----------------------------------------------------------------
@@ -194,12 +203,16 @@ function _ensureAltSearchModal() {
   return _altSearchModal;
 }
 
-function _altCardCell(card) {
+function _altCardCell(card, eventTokko) {
   return `<div class="alt-card-name">${esc(card.cardName)}</div>
-    <div class="alt-card-sub">${esc(card.charName || '')}${card.rarity ? ' / ' + esc(card.rarity) : ''}</div>`;
+    <div class="alt-card-sub">${esc(card.charName || '')}${card.rarity ? ' / ' + esc(card.rarity) : ''}</div>
+    ${eventTokkoBadge(card.id, eventTokko)}`;
 }
 
-function _renderAltSearchResult(target, res) {
+/** 直近の検索結果（並び順の切り替えで使う） */
+let _altSearchLast = null;
+
+function _renderAltSearchResult(target, res, ctx, order = 'owned') {
   const head = `<div class="alt-search-target">
       ${target.lvFrom === target.lvTo ? `Lv${target.lvFrom}` : `Lv${target.lvFrom} ～ ${target.lvTo}`}
       で奥義を${target.count}回${target.count < OUGI_MAX_COUNT ? '以上' : ''}にする総耐久：
@@ -211,18 +224,24 @@ function _renderAltSearchResult(target, res) {
       <div class="alt-search-note">候補のレア度: ${ALT_SEARCH_RARITIES.join(' / ')}</div>`;
   }
 
+  const eventTokko = ctx.eventTokko || null;
+  AltSearch.sortCandidates(res.candidates, order, eventTokko);
+
   const showOwned = Ownership.getAll().size > 0;
   const showGauge = res.candidates.some(c => c.gaugeInit !== target.gaugeInit);
   const shown     = res.candidates.slice(0, ALT_SEARCH_DISPLAY_LIMIT);
 
-  const notes = [`調整: ${res.stage.label}`];
+  const notes = [
+    `特効の計算: ${eventTokko ? `イベント特効設定${ctx.eventTokkoName ? `（${ctx.eventTokkoName}）` : ''}` : 'デッキシミュレーションの設定'}`,
+    `調整: ${res.stage.label}`,
+  ];
   if (res.includesSlot1) notes.push('スロット1以外の交換では見つからなかったため、スロット1の交換です（奥義が変わります）');
 
   const rows = shown.map(c => `
     <tr>
       <td>スロット${c.slotIndex + 1}</td>
-      <td>${_altCardCell(c.outCard)}</td>
-      <td>${_altCardCell(c.inCard)}</td>
+      <td>${_altCardCell(c.outCard, eventTokko)}</td>
+      <td>${_altCardCell(c.inCard, eventTokko)}</td>
       ${showOwned ? `<td>${Ownership.isOwned(c.inCard.id)
         ? '<span class="owned-badge on">所持</span>'
         : '<span class="owned-badge off">未所持</span>'}</td>` : ''}
@@ -234,6 +253,11 @@ function _renderAltSearchResult(target, res) {
 
   return head + `
     <div class="alt-search-note">${notes.map(esc).join('<br>')}</div>
+    ${eventTokko ? `<div class="alt-search-sort">
+      <span class="alt-search-note">並び順</span>
+      <label class="radio-label"><input type="radio" name="altSearchOrder" value="owned"${order === 'owned' ? ' checked' : ''}> 所持優先</label>
+      <label class="radio-label"><input type="radio" name="altSearchOrder" value="tokko"${order === 'tokko' ? ' checked' : ''}> 特効カード優先</label>
+    </div>` : ''}
     <div class="alt-search-note">${fmt(res.candidates.length)}件見つかりました${res.candidates.length > shown.length ? `（上位${shown.length}件を表示）` : ''}</div>
     <div class="csv-table-wrap alt-search-table-wrap">
       <table class="csv-table alt-search-table">
@@ -252,7 +276,7 @@ function _renderAltSearchResult(target, res) {
  * 代替候補検索を実行して結果をモーダルに表示する。
  * target: { hpFrom, hpTo, count, lvFrom, lvTo, baseDamage, baseLv, gaugeInit }
  */
-function openAltSearch(target) {
+function openAltSearch(ctx, target) {
   const modal  = _ensureAltSearchModal();
   const bodyEl = document.getElementById('altSearchBody');
   bodyEl.innerHTML = '<div class="empty-state">検索中…</div>';
@@ -261,11 +285,19 @@ function openAltSearch(target) {
   /* 「検索中…」を先に描画させてから計算する */
   setTimeout(() => {
     try {
-      const res = AltSearch.search({ baseDeck: deck.slice(), target });
-      bodyEl.innerHTML = _renderAltSearchResult(target, res);
+      const res = AltSearch.search({ baseDeck: deck.slice(), target, ctx });
+      _altSearchLast = { target, res, ctx };
+      bodyEl.innerHTML = _renderAltSearchResult(target, res, ctx);
     } catch (e) {
       console.error('[AltSearch]', e);
       bodyEl.innerHTML = `<div class="battle-error">検索中にエラーが発生しました: ${esc(e.message)}</div>`;
     }
   }, 30);
 }
+
+/* 並び順の切り替え */
+document.addEventListener('change', e => {
+  if (e.target.name !== 'altSearchOrder' || !_altSearchLast) return;
+  const { target, res, ctx } = _altSearchLast;
+  document.getElementById('altSearchBody').innerHTML = _renderAltSearchResult(target, res, ctx, e.target.value);
+});
